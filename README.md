@@ -8,4 +8,8 @@ The goal is to find relevant lines in a repository, use them to answer a questio
 
 Search a few lines of text for an exact phrase and return each match with its file name and line number. This will give us a simple way to test what the search finds and what it misses.
 
-The project is at the planning stage. There’s no application to run yet.
+This lives in `search.py`. Run its tests with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uvx pytest
+```
