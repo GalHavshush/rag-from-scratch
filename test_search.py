@@ -41,22 +41,38 @@ run mypy to type check
 """
 
 
-def test_tokenize_lowercases_and_splits_on_punctuation():
-    assert tokenize('@app.get("/Healthz")') == {"app", "get", "healthz"}
+def test_tokenize_lowercases_splits_on_punctuation_and_keeps_repeats():
+    assert tokenize('@app.get("/app")') == ["app", "get", "app"]
 
 
 def test_rare_word_outranks_common_word():
     results = rank("commands.txt", COMMANDS, "How do I run the type checker?")
     # Every line shares "run". Line 5 adds "type" (1 of 4 lines), the others
-    # add "the" (3 of 4 lines). The blank line isn't counted.
+    # add "the" (3 of 4 lines).
     assert [r.match.line_number for r in results] == [5, 1, 3, 4]
-    assert results[0].score == pytest.approx(math.log(4 / 1))
-    assert results[1].score == pytest.approx(math.log(4 / 3))
+
+
+def test_score_is_idf_for_one_use_in_an_average_length_line():
+    results = rank("a.txt", "red car\nblue car", "red")
+    assert results[0].score == pytest.approx(math.log(2))
+
+
+def test_shorter_line_outranks_longer_line_with_same_words():
+    results = rank("app.py", APP, "Which URL path checks that my app is running?")
+    assert [r.match.line_number for r in results] == [6, 3]
+
+
+def test_repetition_helps_with_diminishing_returns():
+    # Equal lengths, so only the number of times "x" occurs differs.
+    results = rank("a.txt", "x a b\nx x a\nx x x\na b c", "x")
+    assert [r.match.line_number for r in results] == [3, 2, 1]
+    three, two, one = [r.score for r in results]
+    assert two - one > three - two
 
 
 def test_ties_keep_file_order():
-    results = rank("app.py", APP, "Which URL path checks that my app is running?")
-    assert [r.match.line_number for r in results] == [3, 6]
+    results = rank("a.txt", "red car\nblue bus\nred bus", "red")
+    assert [r.match.line_number for r in results] == [1, 3]
     assert results[0].score == results[1].score
 
 
@@ -67,3 +83,7 @@ def test_rank_returns_nothing_without_shared_words():
 def test_rank_rejects_question_without_words():
     with pytest.raises(ValueError):
         rank("app.py", APP, "?!")
+
+
+def test_rank_handles_text_without_words():
+    assert rank("empty.txt", "\n", "anything") == []
